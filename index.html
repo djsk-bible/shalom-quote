@@ -119,6 +119,12 @@ table.it{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}
 .it tr.focus td.nm textarea{padding-right:24px}
 .rowdel{position:absolute;right:2px;top:50%;margin-top:-10px;width:20px;height:20px;border:none;border-radius:10px;background:#e4e8ef;color:#555;display:none;align-items:center;justify-content:center;padding:0}
 .it tr.focus .rowdel{display:flex}
+/* V7.13 줄 표시: 연파랑 바탕(mark b) + 굵은 글씨(bold k 검정 / r 빨강) */
+:root{--mkb:#eaf2fc;--mkr:#b3261e}
+.it tr.mk-b td,.pt tr.mk-b td{background:var(--mkb)}
+.it tr.rd td,.it tr.rd input,.it tr.rd textarea,.pt tr.rd td{color:var(--mkr)}
+.it tr.bd td,.it tr.bd input,.it tr.bd textarea,.pt tr.bd td{font-weight:700}
+.it tr.bd input,.it tr.bd td.calc{letter-spacing:-.6px}   /* 굵어진 만큼 숫자 간격을 좁혀 칸에서 잘리지 않게 */
 .addrow{align-self:flex-end;height:30px;padding:0 10px;border:none;border-radius:7px;background:#eaf1fb;color:var(--blue);font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px}
 table.sum{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
 .sum td{border:1px solid #999;padding:5px 6px}
@@ -356,6 +362,15 @@ body.doc-st .sup{background:#fcf7f8;border-color:#c9a5aa}
 #itemSug .hd{display:flex;align-items:center;justify-content:space-between;height:28px}
 #itemSug .nl{height:26px;padding:0 10px;border:none;border-radius:13px;background:#1d2433;color:#fff;font:inherit;font-size:12px;font-weight:700;display:flex;align-items:center;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 #itemSug .lb{font-size:11px;font-weight:600;color:#7a8394;background:rgba(255,255,255,.92);padding:2px 6px;border-radius:6px}
+#itemSug .hl{display:flex;align-items:center;gap:5px;flex-shrink:0}
+#itemSug .mk{width:26px;height:26px;border-radius:13px;padding:0;border:2px solid;display:flex;align-items:center;justify-content:center;font:inherit;font-size:13px;font-weight:800;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+#itemSug .mk.b{background:#dbe9fb;border-color:#6f9bd8;color:#1f4f99}
+#itemSug .mk.b.on::after{content:'✓'}
+#itemSug .mk.w{background:#fff;border-color:#1d2433;color:#1d2433}
+#itemSug .mk.w.on{background:#1d2433;color:#fff}
+#itemSug .mk.r{background:#fff;border-color:#b3261e;color:#b3261e}
+#itemSug .mk.r.on{background:#b3261e;color:#fff}
+#itemSug .lb{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #itemSug .lst{background:#fff;border:1px solid #cfd6e0;border-radius:10px;box-shadow:0 6px 16px rgba(16,24,40,.16);overflow:hidden}
 #itemSug .ch{display:flex;align-items:center;gap:3px;width:100%;min-height:26px;padding:2px 2px 2px 8px;border:none;border-bottom:1px solid #f0f2f5;background:#fff;font:inherit;font-size:13px;color:#1d2433;text-align:left;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #itemSug .ch:last-child{border-bottom:none}
@@ -1243,7 +1258,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
 <script>
 'use strict';
-const APP_V = '7.12';
+const APP_V = '7.13';
 const KEY = 'shalom-quote-v5';
 const UI_KEY = 'shalom-quote-v5-ui';
 let UI = {}; try { UI = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { UI = {}; }
@@ -1684,7 +1699,9 @@ function normalize(q) {
     items: Array.isArray(q.items) ? q.items.filter((it) => it && typeof it === 'object').map((it) => ({
       date: String(it.date || ''), spec: String(it.spec ?? ''), name: String(it.name ?? ''),
       qty: it.qty === '' || it.qty == null ? '' : num(it.qty),
-      unitPrice: it.unitPrice === '' || it.unitPrice == null ? '' : num(it.unitPrice)
+      unitPrice: it.unitPrice === '' || it.unitPrice == null ? '' : num(it.unitPrice),
+      ...(it.mark === 'b' ? { mark: 'b' } : {}),
+      ...(it.bold === 'k' || it.bold === 'r' ? { bold: it.bold } : {})
     })) : []
   };
   if (q.supplier && typeof q.supplier === 'object') {
@@ -1758,6 +1775,8 @@ function renderVatButtons() {
   $('tVatIn').className = 'tile' + (inc ? ' red' : ' off');
   $('tVatSep').className = 'tile' + (!inc ? ' red' : ' off');
 }
+// 줄 표시: 연파랑 바탕(mark b) + 굵은 글씨(bold k 검정 / r 빨강)
+function rowCls(it) { const c = (it.mark ? 'mk-' + it.mark : '') + (it.bold ? ' bd' : '') + (it.bold === 'r' ? ' rd' : ''); return c ? ` class="${c.trim()}"` : ''; }
 function renderItems() {
   const inc = cur.vatMode === 'included';
   const cols = inc ? ['14.5%', '', '7.5%', '16%', '17%', '13.5%'] : ['16%', '', '8.5%', '18.5%', '20%'];
@@ -1765,7 +1784,7 @@ function renderItems() {
   let h = '<colgroup>' + cols.map((w) => `<col${w ? ` style="width:${w}"` : ''}>`).join('') + '</colgroup>';
   h += '<thead><tr>' + heads.map((x) => `<th>${x}</th>`).join('') + '</tr></thead><tbody>';
   cur.items.forEach((it, i) => {
-    h += `<tr data-i="${i}">
+    h += `<tr data-i="${i}"${rowCls(it)}>
       <td class="spec-cell"><textarea rows="1" class="c spec-text" data-f="spec" enterkeyhint="next" autocomplete="off">${esc(it.spec)}</textarea></td>
       <td class="nm"><textarea rows="1" data-f="name" enterkeyhint="next">${esc(it.name)}</textarea><button class="nlbtn" type="button" tabindex="-1">↵ 줄바꿈</button><button class="rowdel" type="button" aria-label="이 줄 삭제"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button></td>
       <td><input class="r" data-f="qty" inputmode="${numMode('qty')}" enterkeyhint="next" value="${esc(fmtInput(it.qty))}" autocomplete="off"></td>
@@ -1858,7 +1877,8 @@ function showSug(ta) {
   const hl = (t) => { const e = esc(t); if (!kw) return e; const i = t.toLowerCase().indexOf(kw); return i < 0 ? e : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + kw.length)) + '</mark>' + esc(t.slice(i + kw.length)); };
   const td = ta.closest('td');
   // 줄바꿈은 원래 자리(품목 칸 바로 아래 왼쪽), 후보는 그 아래 세로 목록
-  sug.innerHTML = `<div class="hd"><button type="button" class="nl" tabindex="-1">↵ 줄바꿈</button>${list.length ? '<span class="lb">자주 쓰는 품목</span>' : ''}</div>` +
+  const mk = (cur.items[+tr.dataset.i] || {}).mark || '', bd = (cur.items[+tr.dataset.i] || {}).bold || '';
+  sug.innerHTML = `<div class="hd"><span class="hl"><button type="button" class="nl" tabindex="-1">↵ 줄바꿈</button><button type="button" class="mk b${mk === 'b' ? ' on' : ''}" data-mk="b" tabindex="-1" aria-label="이 줄 연파랑 바탕"></button><button type="button" class="mk w${bd === 'k' ? ' on' : ''}" data-mk="k" tabindex="-1" aria-label="이 줄 글씨 검정 굵게">가</button><button type="button" class="mk r${bd === 'r' ? ' on' : ''}" data-mk="r" tabindex="-1" aria-label="이 줄 글씨 빨강 굵게">가</button></span>${list.length ? '<span class="lb">자주 쓰는 품목</span>' : ''}</div>` +
     (list.length ? '<div class="lst">' + list.map((o) => `<button type="button" class="ch" tabindex="-1" data-k="${esc(o.name)}"><span class="pin">${pin.includes(o.name) ? '★' : ''}</span><span class="t">${hl(o.name)}</span><span class="x" data-x="1" aria-label="숨기기">✕</span></button>`).join('') + '</div>' : '');
   const upTd = (tr.querySelector('[data-f=unitPrice]') || ta).closest('td');
   // 품목칸 왼쪽 선 ~ 단가칸 오른쪽 선 (화면 크기 확대(zoom)에도 맞게 비율 보정)
@@ -1866,6 +1886,7 @@ function showSug(ta) {
   sug.style.left = ((a.left - sr.left) * k - sheet.clientLeft) + 'px'; sug.style.width = ((u.right - a.left) * k) + 'px';
   sug.style.top = (tbl.offsetTop + tr.offsetTop + tr.offsetHeight) + 'px';
   sug.classList.add('show');
+  const lb = sug.querySelector('.lb'); if (lb && lb.scrollWidth > lb.clientWidth + 1) lb.style.display = 'none';   // 좁으면 글자를 자르지 않고 숨김
 }
 function hideSug() { sug.classList.remove('show'); sugTa = null; }
 tbl.addEventListener('focusin', (e) => { if (e.target.dataset.f === 'name') showSug(e.target); else hideSug(); });
@@ -1885,6 +1906,16 @@ sug.addEventListener('contextmenu', (e) => e.preventDefault());
 sug.addEventListener('click', (e) => {
   const ta = sugTa; if (!ta) return;
   if (e.target.closest('.nl')) { insertNL(ta); showSug(ta); return; }
+  const mb = e.target.closest('.mk');
+  if (mb) {   // 줄 바탕색·굵은 글씨: 같은 단추를 다시 누르면 끔
+    const tr = ta.closest('tr'), it = cur.items[+tr.dataset.i]; if (!it) return;
+    const v = mb.dataset.mk;
+    if (v === 'b') { if (it.mark) delete it.mark; else it.mark = 'b'; }
+    else if (it.bold === v) delete it.bold; else it.bold = v;
+    tr.classList.remove('mk-b', 'bd', 'rd'); if (it.mark) tr.classList.add('mk-b'); if (it.bold) tr.classList.add('bd'); if (it.bold === 'r') tr.classList.add('rd');
+    tr.querySelectorAll('textarea').forEach(autoGrow);   // 굵기가 바뀌면 줄바뀜이 달라질 수 있음
+    touch(); showSug(ta); return;
+  }
   const ch = e.target.closest('.ch'); if (!ch) return;
   if (sugLong) { sugLong = false; return; }
   const k = ch.dataset.k;
@@ -2085,7 +2116,7 @@ function buildPage(q, no, part) {
   let rows = '';
   items.forEach((it) => {
     const c = calcItem(it, q.vatMode);
-    rows += `<tr><td class="c spec-cell">${esc(it.spec)}</td><td class="nm">${esc(it.name)}</td><td class="c">${esc(fmtInput(it.qty))}</td><td class="r">${esc(fmtInput(it.unitPrice))}</td><td class="r">${won(c.supply)}</td>${inc ? `<td class="r">${won(c.tax)}</td>` : ''}</tr>`;
+    rows += `<tr${rowCls(it)}><td class="c spec-cell">${esc(it.spec)}</td><td class="nm">${esc(it.name)}</td><td class="c">${esc(fmtInput(it.qty))}</td><td class="r">${esc(fmtInput(it.unitPrice))}</td><td class="r">${won(c.supply)}</td>${inc ? `<td class="r">${won(c.tax)}</td>` : ''}</tr>`;
   });
   if (first && last) for (let i = items.length; i < MIN_ROWS_PAGE; i++) rows += `<tr><td></td><td></td><td></td><td></td><td></td>${inc ? '<td></td>' : ''}</tr>`;
   const sums = inc
